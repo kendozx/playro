@@ -1,0 +1,54 @@
+name: Build iOS IPA
+
+on:
+  workflow_dispatch:
+
+jobs:
+  build:
+    runs-on: xcode-27
+    timeout-minutes: 90
+    env:
+      PLAYRO_BUNDLE_ID: com.yourname.playro
+    steps:
+      - uses: actions/checkout@v5
+
+      - name: Set up tools
+        run: |
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$GITHUB_ENV"
+          echo "CARGO_HOME=$HOME/.cargo" >> "$GITHUB_ENV"
+          echo "RUSTUP_HOME=$HOME/.rustup" >> "$GITHUB_ENV"
+          command -v cmake || brew install cmake
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-apple-ios
+
+      - name: Build servers
+        run: ios/scripts/build-servers.sh device
+
+      - name: Build client
+        run: ios/scripts/build-client.sh device
+
+      - name: Package unsigned IPA
+        run: |
+          ios/scripts/package.sh device
+          mkdir Payload
+          cp -R build/app-device/nostalRE.app Payload/
+          zip -qry PlayRO.ipa Payload
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PlayRO-ipa
+          path: PlayRO.ipa
+
+      # Optional: English text. If this fails, the IPA above is still usable.
+      - name: Build English text
+        continue-on-error: true
+        run: |
+          pip3 install --break-system-packages pyyaml
+          ios/scripts/build-english.sh
+          cd build/english/game-data
+          zip -qry "$GITHUB_WORKSPACE/PlayRO-english.zip" data
+
+      - uses: actions/upload-artifact@v6
+        with:
+          name: PlayRO-english
+          path: PlayRO-english.zip
+          if-no-files-found: ignore
