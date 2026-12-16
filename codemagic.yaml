@@ -1,0 +1,49 @@
+workflows:
+  playro-ios:
+    name: PlayRO iOS IPA
+    instance_type: mac_mini_m2
+    max_build_duration: 120
+    environment:
+      xcode: latest
+      vars:
+        PLAYRO_BUNDLE_ID: com.yourname.playro
+    scripts:
+      - name: Set up tools
+        script: |
+          set -e
+          command -v rustup || curl -sSf https://sh.rustup.rs | sh -s -- -y --default-toolchain none
+          export PATH="$HOME/.cargo/bin:$PATH"
+          command -v cmake || brew install cmake
+          rustup toolchain install 1.97.1 --profile minimal --target aarch64-apple-ios
+          echo "DEVELOPER_DIR=$(xcode-select -p)" >> "$CM_ENV"
+          echo "CARGO_HOME=$HOME/.cargo" >> "$CM_ENV"
+          echo "RUSTUP_HOME=$HOME/.rustup" >> "$CM_ENV"
+
+      - name: Build servers
+        script: ios/scripts/build-servers.sh device
+
+      - name: Build client
+        script: ios/scripts/build-client.sh device
+
+      - name: Package unsigned IPA
+        script: |
+          set -e
+          ios/scripts/package.sh device
+          mkdir -p Payload
+          cp -R build/app-device/nostalRE.app Payload/
+          zip -qry PlayRO.ipa Payload
+
+      # Optional: English text. If this fails, the IPA is still usable.
+      - name: Build English text
+        ignore_failure: true
+        script: |
+          set -e
+          ROOT="$PWD"
+          pip3 install pyyaml || pip3 install --break-system-packages pyyaml
+          ios/scripts/build-english.sh
+          cd build/english/game-data
+          zip -qry "$ROOT/PlayRO-english.zip" data
+
+    artifacts:
+      - PlayRO.ipa
+      - PlayRO-english.zip
