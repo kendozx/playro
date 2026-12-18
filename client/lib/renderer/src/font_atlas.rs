@@ -4,6 +4,7 @@ use std::collections::HashMap;
 const FALLBACK_FONT: &[u8] = include_bytes!("fonts/NotoSans-Regular.ttf");
 const BOLD_FONT: &[u8] = include_bytes!("fonts/NotoSans-Bold.ttf");
 const CJK_FONT: &[u8] = include_bytes!("fonts/NotoSansKR-Regular.otf");
+const THAI_FONT: &[u8] = include_bytes!("fonts/NotoSansThai-Regular.ttf");
 
 /// ASCII bold glyphs are packed into the same atlas at this Private-Use offset,
 /// so a single texture holds both weights. Map with [`bold_char`].
@@ -71,6 +72,9 @@ pub fn hud_bold_char(c: char) -> char {
 /// Latin-1 Supplement + Latin Extended-A: accented characters typed on European
 /// keyboard layouts, none of which EUC-KR can encode.
 const LATIN_SUPPLEMENT_RANGE: std::ops::RangeInclusive<u32> = 0xA0..=0x17F;
+
+/// Thai letters, vowels, tone marks and digits (U+0E01..U+0E5B): Thai chat and NPC text arrive as UTF-8.
+const THAI_RANGE: std::ops::RangeInclusive<u32> = 0x0E01..=0x0E5B;
 
 #[derive(Debug, Clone)]
 pub struct GlyphInfo {
@@ -160,6 +164,15 @@ impl FontAtlas {
                 chars.push(ch);
             }
         }
+        let thai = FontRef::try_from_slice(THAI_FONT).expect("invalid thai font data");
+        for cp in THAI_RANGE {
+            let Some(ch) = char::from_u32(cp) else {
+                continue;
+            };
+            if thai.glyph_id(ch).0 != 0 && seen.insert(ch) {
+                chars.push(ch);
+            }
+        }
         let mut glyph_renders: Vec<(
             char,
             ab_glyph::GlyphId,
@@ -176,6 +189,8 @@ impl FontAtlas {
                 &font
             } else if noto.glyph_id(ch).0 != 0 {
                 &noto
+            } else if thai.glyph_id(ch).0 != 0 {
+                &thai
             } else if cjk.glyph_id(ch).0 != 0 {
                 &cjk
             } else {
