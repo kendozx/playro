@@ -1,7 +1,7 @@
 
 workflows:
   playro-android:
-    name: PlayRO Android - Fixed 1000x
+    name: PlayRO Android - Fixed 1000x English
     instance_type: mac_mini_m2
     max_build_duration: 120
 
@@ -10,7 +10,7 @@ workflows:
       xcode: latest
       ndk: r27
       vars:
-        PLAYRO_BUILD: "1000x"
+        PLAYRO_BUILD: "1000x-English"
         CARGO_BUILD_JOBS: "2"
         PLAYRO_BUILD_JOBS: "2"
         ANDROID_API: "31"
@@ -44,6 +44,32 @@ workflows:
           rustup default 1.97.1
           cargo install cargo-ndk --locked
 
+      - name: Build English translation
+        script: |
+          set -eu
+
+          echo "Preparing Python environment..."
+
+          python3 -m venv .venv-english
+          source .venv-english/bin/activate
+
+          python -m pip install --upgrade pip
+          python -m pip install PyYAML
+
+          echo "Building English game translation..."
+
+          ./ios/scripts/build-english.sh
+
+          echo "Verifying English translation..."
+
+          test -d build/english/game-data/data
+
+          ENGLISH_FILES=$(find build/english/game-data/data -type f | wc -l | tr -d ' ')
+
+          echo "English translation files: $ENGLISH_FILES"
+
+          test "$ENGLISH_FILES" -gt 0
+
       - name: Verify rates and build APK
         script: |
           set -euo pipefail
@@ -54,13 +80,17 @@ workflows:
           grep -q 'F_PRS_Flags.*, 100000' ios/server-data/npc/custom/playro/server_settings.txt
           grep -q 'Rates are intentionally fixed at 1000x' ios/server-data/npc/custom/playro/server_settings.txt
 
+          test -d build/english/game-data/data
+
           ./android/build.sh
 
-          test -s build/android/PlayRO-1000x-android.apk
-          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify build/android/PlayRO-1000x-android.apk
+          test -s build/android/PlayRO-1000x-English-android.apk
+
+          "$ANDROID_HOME/build-tools/36.0.0/apksigner" verify \
+            build/android/PlayRO-1000x-English-android.apk
 
     artifacts:
-      - build/android/PlayRO-1000x-android.apk
+      - build/android/PlayRO-1000x-English-android.apk
 
   playro-gamedata:
     name: PlayRO Game Data Package
