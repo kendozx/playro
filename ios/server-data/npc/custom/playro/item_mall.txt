@@ -1,0 +1,88 @@
+//===== Item Mall: gear roll ==================================
+//= Type @mall in chat. No NPC to visit.
+//= Every item in the pools is one that no monster drops.
+//=============================================================
+-	script	PRS_Mall	-1,{
+	end;
+
+OnInit:
+	bindatcmd "mall", strnpcinfo(3) + "::OnMall";
+
+	// Edit prices and rare chance (%) here: Basic, Superior, Legendary
+	setarray .price[0], 50000, 200000, 1000000;
+	setarray .rare[0], 2, 8, 25;
+
+	// Gear pools: .cN = common, .rN = rare
+	setarray .c0[0], 2457,2458,2473,2560,2571,15010,15011,15031;
+	setarray .r0[0], 400122,400123;
+	setarray .c1[0], 450259,450260,450261,450262,470188,470189,470190,470191,480265,480266,480267,480268,490312,490313,490314;
+	setarray .r1[0], 500001,510001,520000,530000,550001,560000,590000,600001,610000,640000,700001;
+	setarray .c2[0], 500001,510001,510002,520000,530000,540000,550001,560000,590000,600001,610000,640000,700001;
+	setarray .r2[0], 410018,410019,410020,420153,420154,420155,15348,15376,15377;
+
+	// Random stat lines and their labels (same order)
+	setarray .opt[0], RDMOPT_VAR_STRAMOUNT, RDMOPT_VAR_AGIAMOUNT, RDMOPT_VAR_VITAMOUNT, RDMOPT_VAR_INTAMOUNT, RDMOPT_VAR_DEXAMOUNT, RDMOPT_VAR_LUKAMOUNT, RDMOPT_VAR_MAXHPPERCENT, RDMOPT_VAR_ATKPERCENT, RDMOPT_VAR_MAGICATKPERCENT;
+	setarray .label$[0], "STR", "AGI", "VIT", "INT", "DEX", "LUK", "MaxHP %", "ATK %", "MATK %";
+	end;
+
+OnMall:
+	while (true) {
+		mes "[Item Mall]";
+		mes "Your zeny " + Zeny;
+		.@t = select(
+			"Basic - " + .price[0] + "z (rare " + .rare[0] + "%)",
+			"Superior - " + .price[1] + "z (rare " + .rare[1] + "%)",
+			"Legendary - " + .price[2] + "z (rare " + .rare[2] + "%)",
+			"Close") - 1;
+		if (.@t == 3)
+			close;
+		next;
+		mes "[Item Mall]";
+		callsub S_Roll, .@t;
+		next;
+	}
+
+S_Roll:
+	.@t = getarg(0);
+	if (Zeny < .price[.@t]) {
+		mes "Not enough zeny.";
+		return;
+	}
+	.@israre = (rand(100) < .rare[.@t]);
+	if (.@israre)
+		.@pool$ = ".r" + .@t;
+	else
+		.@pool$ = ".c" + .@t;
+	.@id = getd(.@pool$ + "[" + rand(getarraysize(getd(.@pool$))) + "]");
+
+	if (!checkweight(.@id, 1)) {
+		mes "Your bag is full or too heavy. No zeny taken.";
+		return;
+	}
+
+	// Common gear gets 1 stat line, rare gear gets 3
+	.@lines = 1;
+	if (.@israre)
+		.@lines = 3;
+	copyarray .@left[0], .opt[0], getarraysize(.opt);
+	copyarray .@name$[0], .label$[0], getarraysize(.label$);
+	for (.@i = 0; .@i < .@lines; .@i++) {
+		.@k = rand(getarraysize(.@left));
+		.@optid[.@i] = .@left[.@k];
+		.@optval[.@i] = rand(1, 2 + .@t * 2 + .@israre * 2);
+		.@optparam[.@i] = 0;
+		.@got$[.@i] = .@name$[.@k] + " +" + .@optval[.@i];
+		deletearray .@left[.@k], 1;
+		deletearray .@name$[.@k], 1;
+	}
+
+	Zeny -= .price[.@t];
+	getitem3 .@id, 1, 1, 0, 0, 0, 0, 0, 0, .@optid, .@optval, .@optparam;
+
+	if (.@israre)
+		mes "^FF8800RARE!^000000";
+	mes getitemname(.@id);
+	for (.@i = 0; .@i < .@lines; .@i++)
+		mes "  " + .@got$[.@i];
+	return;
+}
