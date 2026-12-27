@@ -25,10 +25,16 @@
 	specialeffect2 EF_HEAL2;
 	percentheal 100,100;
 	if (.@Buffs) {
+		.@t = 240000;	// 4 minutes
 		specialeffect2 EF_INCAGILITY;
-		sc_start SC_INCREASEAGI,240000,10;
+		sc_start SC_INCREASEAGI,.@t,10;
 		specialeffect2 EF_BLESSING;
-		sc_start SC_BLESSING,240000,10;
+		sc_start SC_BLESSING,.@t,10;
+		sc_start SC_ANGELUS,.@t,10;	// defense
+		sc_start SC_MAGNIFICAT,.@t,5;	// SP recovery
+		sc_start SC_GLORIA,.@t,5;	// LUK +30
+		sc_start SC_IMPOSITIO,.@t,5;	// attack
+		sc_start SC_ASSUMPTIO,.@t,5;	// less damage taken
 	}
 	if (.@Delay)
 		@HD = gettimetick(2) + .@Delay;
