@@ -148,10 +148,12 @@ enum Command {
     Dungeon,
     /// kb: the bank by the Kafra Storage Bell (only with the bell and the server's kafra-bank on)
     Bank,
+    /// The Item Mall: sends @mall (item_mall.txt on the server)
+    Mall,
 }
 
 /// The commands, the system ones after the gap
-const COMMANDS: [Command; 23] = [
+const COMMANDS: [Command; 24] = [
     Command::Items,
     Command::Equipment,
     Command::Skills,
@@ -177,6 +179,7 @@ const COMMANDS: [Command; 23] = [
     // bw: last, as pk's
     Command::Dungeon,
     Command::Bank,
+    Command::Mall,
 ];
 /// art (rv4 C2): every kRO menu button the commands name (each has a painted medallion, `painted::for_menu_icon`)
 pub fn command_icons() -> Vec<&'static str> {
@@ -230,6 +233,7 @@ impl Command {
             Self::Resume => "Resume",
             Self::Dungeon => "Memorial dungeon",
             Self::Bank => "Bank",
+            Self::Mall => "Item Mall",
         }
     }
 
@@ -267,6 +271,7 @@ impl Command {
             Self::ServerRules => "data/texture/유저인터페이스/menu_icon/bt_tip.bmp",
             Self::Dungeon => "data/texture/유저인터페이스/menu_icon/bt_adventureguide.bmp",
             Self::Bank => "data/texture/유저인터페이스/menu_icon/bt_probability.bmp",
+            Self::Mall => "data/texture/유저인터페이스/menu_icon/bt_shop.bmp",
             Self::CharacterSelect | Self::ExitGame | Self::Resume => return None,
         })
     }
@@ -297,6 +302,7 @@ impl Command {
             Self::Resume => "Back to the game.",
             Self::Dungeon => "Your memorial dungeon: its time, Destroy.",
             Self::Bank => "The bank (with the Kafra Storage Bell).",
+            Self::Mall => "Gear rolls and the daily shop.",
         }
     }
 
@@ -786,6 +792,12 @@ impl Menu {
         // kb: the bank by the bell (the client checks it and says why when it can't)
         if command == Command::Bank {
             events.push(GameEvent::OpenBankByBell);
+            self.close();
+            return;
+        }
+        // The Item Mall: the server script opens its menu
+        if command == Command::Mall {
+            events.push(GameEvent::RequestSendChat { message: "@mall".to_string() });
             self.close();
             return;
         }
