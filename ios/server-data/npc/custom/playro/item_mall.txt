@@ -1,17 +1,23 @@
-//===== Item Mall: gear roll ==================================
+//===== Item Mall: gear roll and daily shop ==================
 //= Type @mall in chat. No NPC to visit.
 //= Every item in the pools is one that no monster drops.
 //=============================================================
+// Stock is replaced by the script; 501 is only a placeholder
+-	shop	Daily Shop#mall	-1,501:100
+ 
 -	script	PRS_Mall	-1,{
 	end;
-
+ 
 OnInit:
 	bindatcmd "mall", strnpcinfo(3) + "::OnMall";
-
+ 
 	// Edit prices and rare chance (%) here: Basic, Superior, Legendary
 	setarray .price[0], 50000, 200000, 1000000;
 	setarray .rare[0], 2, 8, 25;
-
+ 
+	// Daily shop prices, one item from each pool: c0, c1, c2, r0, r1, r2
+	setarray .shop[0], 100000, 400000, 1200000, 1000000, 3000000, 6000000;
+ 
 	// Gear pools: .cN = common, .rN = rare
 	setarray .c0[0], 2457,2458,2473,2560,2571,15010,15011,15031;
 	setarray .r0[0], 400122,400123;
@@ -19,12 +25,12 @@ OnInit:
 	setarray .r1[0], 500001,510001,520000,530000,550001,560000,590000,600001,610000,640000,700001;
 	setarray .c2[0], 500001,510001,510002,520000,530000,540000,550001,560000,590000,600001,610000,640000,700001;
 	setarray .r2[0], 410018,410019,410020,420153,420154,420155,15348,15376,15377;
-
+ 
 	// Random stat lines and their labels (same order)
 	setarray .opt[0], RDMOPT_VAR_STRAMOUNT, RDMOPT_VAR_AGIAMOUNT, RDMOPT_VAR_VITAMOUNT, RDMOPT_VAR_INTAMOUNT, RDMOPT_VAR_DEXAMOUNT, RDMOPT_VAR_LUKAMOUNT, RDMOPT_VAR_MAXHPPERCENT, RDMOPT_VAR_ATKPERCENT, RDMOPT_VAR_MAGICATKPERCENT;
 	setarray .label$[0], "STR", "AGI", "VIT", "INT", "DEX", "LUK", "MaxHP %", "ATK %", "MATK %";
 	end;
-
+ 
 OnMall:
 	while (true) {
 		mes "[Item Mall]";
@@ -33,15 +39,35 @@ OnMall:
 			"Basic - " + .price[0] + "z (rare " + .rare[0] + "%)",
 			"Superior - " + .price[1] + "z (rare " + .rare[1] + "%)",
 			"Legendary - " + .price[2] + "z (rare " + .rare[2] + "%)",
+			"Daily shop",
 			"Close") - 1;
-		if (.@t == 3)
+		if (.@t == 4)
 			close;
+		if (.@t == 3) {
+			callsub S_Stock;
+			close2;
+			callshop "Daily Shop#mall", 1;
+			end;
+		}
 		next;
 		mes "[Item Mall]";
 		callsub S_Roll, .@t;
 		next;
 	}
-
+ 
+S_Stock:
+	// New stock when the date changes; kept in the save for the rest of the day
+	.@today = atoi(gettimestr("%Y%m%d", 9));
+	if ($mall_day != .@today) {
+		$mall_day = .@today;
+		for (.@i = 0; .@i < 3; .@i++) {
+			$mall_stock[.@i] = getd(".c" + .@i + "[" + rand(getarraysize(getd(".c" + .@i))) + "]");
+			$mall_stock[.@i + 3] = getd(".r" + .@i + "[" + rand(getarraysize(getd(".r" + .@i))) + "]");
+		}
+	}
+	npcshopitem "Daily Shop#mall", $mall_stock[0], .shop[0], $mall_stock[1], .shop[1], $mall_stock[2], .shop[2], $mall_stock[3], .shop[3], $mall_stock[4], .shop[4], $mall_stock[5], .shop[5];
+	return;
+ 
 S_Roll:
 	.@t = getarg(0);
 	if (Zeny < .price[.@t]) {
@@ -54,12 +80,12 @@ S_Roll:
 	else
 		.@pool$ = ".c" + .@t;
 	.@id = getd(.@pool$ + "[" + rand(getarraysize(getd(.@pool$))) + "]");
-
+ 
 	if (!checkweight(.@id, 1)) {
 		mes "Your bag is full or too heavy. No zeny taken.";
 		return;
 	}
-
+ 
 	// Common gear gets 1 stat line, rare gear gets 3
 	.@lines = 1;
 	if (.@israre)
@@ -75,10 +101,10 @@ S_Roll:
 		deletearray .@left[.@k], 1;
 		deletearray .@name$[.@k], 1;
 	}
-
+ 
 	Zeny -= .price[.@t];
 	getitem3 .@id, 1, 1, 0, 0, 0, 0, 0, 0, .@optid, .@optval, .@optparam;
-
+ 
 	if (.@israre)
 		mes "^FF8800RARE!^000000";
 	mes getitemname(.@id);
@@ -86,3 +112,4 @@ S_Roll:
 		mes "  " + .@got$[.@i];
 	return;
 }
+ 
