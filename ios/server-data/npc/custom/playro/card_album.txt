@@ -1,0 +1,145 @@
+//===== Card Album ============================================
+//= Type @album. Registering uses up the card and gives a lasting bonus.
+//= The album is shared by all characters on the account (#prs_album).
+//=============================================================
+-	script	PRS_Album	-1,{
+	end;
+
+OnInit:
+	bindatcmd "album", strnpcinfo(3) + "::OnAlbum";
+	setarray .setname$[0], "Poring family", "First steps", "Orc village", "Goblin band", "Kobold pack", "Crypt", "Three lords";
+	setarray .setstat$[0], "bLuk", "bVit", "bStr", "bAgi", "bDex", "bInt", "bAllStats";
+	setarray .setlabel$[0], "LUK", "VIT", "STR", "AGI", "DEX", "INT", "all stats";
+	setarray .setval[0], 5, 3, 5, 5, 5, 3, 5;
+	setarray .s0[0], 4001,4033,4004,4196;		// Poring, Poporing, Drops, Marin
+	setarray .s1[0], 4006,4002,4003,4008;		// Lunatic, Fabre, Pupa, Picky
+	setarray .s2[0], 4066,4255,4085,4071,4322;	// Orc Warrior, Lady, Skeleton, Zombie, High Orc
+	setarray .s3[0], 4060,4157,4155,4156;		// Goblin, Archer, Leader, Steamrider
+	setarray .s4[0], 4091,4291,4292;			// Kobold, Leader, Archer
+	setarray .s5[0], 4020,4038,4025,4048;		// Familiar, Zombie, Skeleton, Poison Spore
+	setarray .s6[0], 4147,4168,4142;			// Baphomet, Dark Lord, Doppelganger
+	end;
+
+OnPCLoginEvent:
+	if (getarraysize(#prs_album))
+		callsub S_Apply;
+	end;
+
+OnAlbum:
+	while (true) {
+		mes "[Card Album]";
+		mes "Cards registered " + getarraysize(#prs_album);
+		.@s = select("Register one card", "Register all new cards", "Sets and progress", "Close");
+		if (.@s == 4)
+			end;
+		next;
+		mes "[Card Album]";
+		if (.@s == 1)
+			callsub S_One;
+		else if (.@s == 2)
+			callsub S_All;
+		else
+			callsub S_Show;
+		mes " ";
+		next;
+	}
+
+// Cards in the bag that are not in the album yet
+S_Scan:
+	deletearray @alb_new[0], getarraysize(@alb_new);
+	getinventorylist;
+	for (.@i = 0; .@i < @inventorylist_count; .@i++) {
+		.@id = @inventorylist_id[.@i];
+		if (getiteminfo(.@id, ITEMINFO_TYPE) != IT_CARD || !getiteminfo(.@id, ITEMINFO_LOCATIONS))
+			continue;
+		if (inarray(#prs_album, .@id) >= 0 || inarray(@alb_new, .@id) >= 0)
+			continue;
+		@alb_new[getarraysize(@alb_new)] = .@id;
+	}
+	return;
+
+S_One:
+	callsub S_Scan;
+	if (!getarraysize(@alb_new)) {
+		mes "No new cards in your bag.";
+		return;
+	}
+	.@n = min(getarraysize(@alb_new), 40);
+	for (.@i = 0; .@i < .@n; .@i++)
+		.@menu$ = .@menu$ + getitemname(@alb_new[.@i]) + ":";
+	.@k = select(.@menu$ + "Back") - 1;
+	if (.@k >= .@n)
+		return;
+	.@id = @alb_new[.@k];
+	mes "Use up 1 " + getitemname(.@id) + "?";
+	if (select("No", "Yes") != 2)
+		return;
+	callsub S_Add, .@id;
+	callsub S_Apply;
+	return;
+
+S_All:
+	callsub S_Scan;
+	.@n = getarraysize(@alb_new);
+	if (!.@n) {
+		mes "No new cards in your bag.";
+		return;
+	}
+	mes "Use up one of each of " + .@n + " new cards?";
+	if (select("No", "Yes") != 2)
+		return;
+	freeloop(1);
+	for (.@i = 0; .@i < .@n; .@i++)
+		callsub S_Add, @alb_new[.@i];
+	freeloop(0);
+	callsub S_Apply;
+	return;
+
+S_Add:
+	.@id = getarg(0);
+	if (countitem(.@id) < 1)
+		return;
+	delitem .@id, 1;
+	#prs_album[getarraysize(#prs_album)] = .@id;
+	mes "Registered " + getitemname(.@id);
+	return;
+
+// How many cards of a set are in the album
+S_Have:
+	.@a$ = ".s" + getarg(0);
+	for (.@j = 0; .@j < getarraysize(getd(.@a$)); .@j++)
+		if (inarray(#prs_album, getd(.@a$ + "[" + .@j + "]")) >= 0)
+			.@have++;
+	return .@have;
+
+S_Show:
+	for (.@i = 0; .@i < getarraysize(.setname$); .@i++)
+		mes .setname$[.@i] + " " + callsub(S_Have, .@i) + "/" + getarraysize(getd(".s" + .@i)) + " (" + .setlabel$[.@i] + " +" + .setval[.@i] + ")";
+	return;
+
+// Rebuild the album bonus from the registered cards
+S_Apply:
+	freeloop(1);
+	.@n = getarraysize(#prs_album);
+	for (.@i = 0; .@i < .@n; .@i++) {
+		.@loc = getiteminfo(#prs_album[.@i], ITEMINFO_LOCATIONS);
+		if (.@loc & EQP_HAND_R) .@weapon++;
+		else if (.@loc & EQP_HAND_L) .@shield++;
+		else if (.@loc & EQP_ARMOR) .@armor++;
+		else if (.@loc & EQP_GARMENT) .@garment++;
+		else if (.@loc & EQP_SHOES) .@shoes++;
+		else if (.@loc & EQP_ACC_RL) .@acc++;
+		else .@head++;
+	}
+	.@code$ = "{ bonus bBaseAtk," + .@weapon + "; bonus bMatk," + .@weapon + "; bonus bDef," + .@shield;
+	.@code$ = .@code$ + "; bonus bMaxHP," + (.@armor * 20) + "; bonus bFlee," + .@garment + "; bonus bMaxSP," + (.@shoes * 5);
+	.@code$ = .@code$ + "; bonus bHit," + .@acc + "; bonus bMdef," + .@head + "; bonus bAllStats," + min(.@n / 25, 20) + ";";
+	for (.@i = 0; .@i < getarraysize(.setname$); .@i++)
+		if (callsub(S_Have, .@i) == getarraysize(getd(".s" + .@i)))
+			.@code$ = .@code$ + " bonus " + .setstat$[.@i] + "," + .setval[.@i] + ";";
+	freeloop(0);
+	// Replaces the old album bonus. It is added again at every login.
+	bonus_script_clear;
+	bonus_script .@code$ + " }", 2000000, 8;
+	return;
+}
