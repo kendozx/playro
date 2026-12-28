@@ -65,6 +65,12 @@ impl App {
     /// Whether a line may be sent: kRO refuses the same line a third time in a row, on any channel, with line 49 in
     /// red (0x7899d0)
     pub(crate) fn admit_chat_line(&mut self, line: &str) -> bool {
+        
+    // @commands (the mall button sends @mall) may repeat
+    if line.starts_with('@') {
+        return true;
+    }
+    let admitted = self.game.repeated_line.admit(line);
         let admitted = self.game.repeated_line.admit(line);
         if !admitted {
             self.add_msg_string_line(
