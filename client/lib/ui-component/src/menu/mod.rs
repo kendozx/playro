@@ -150,10 +150,12 @@ enum Command {
     Bank,
     /// The Item Mall: sends @mall (item_mall.txt on the server)
     Mall,
+    /// The Card Album: sends @album (card_album.txt on the server)
+    Album,
 }
 
 /// The commands, the system ones after the gap
-const COMMANDS: [Command; 24] = [
+const COMMANDS: [Command; 25] = [
     Command::Items,
     Command::Equipment,
     Command::Skills,
@@ -180,6 +182,7 @@ const COMMANDS: [Command; 24] = [
     Command::Dungeon,
     Command::Bank,
     Command::Mall,
+    Command::Album,
 ];
 /// art (rv4 C2): every kRO menu button the commands name (each has a painted medallion, `painted::for_menu_icon`)
 pub fn command_icons() -> Vec<&'static str> {
@@ -234,6 +237,7 @@ impl Command {
             Self::Dungeon => "Memorial dungeon",
             Self::Bank => "Bank",
             Self::Mall => "Item Mall",
+            Self::Album => "Card Album",
         }
     }
 
@@ -272,6 +276,7 @@ impl Command {
             Self::Dungeon => "data/texture/유저인터페이스/menu_icon/bt_adventureguide.bmp",
             Self::Bank => "data/texture/유저인터페이스/menu_icon/bt_probability.bmp",
             Self::Mall => "data/texture/유저인터페이스/menu_icon/bt_shop.bmp",
+            Self::Album => "data/texture/유저인터페이스/menu_icon/bt_adventureguide.bmp",
             Self::CharacterSelect | Self::ExitGame | Self::Resume => return None,
         })
     }
@@ -303,6 +308,7 @@ impl Command {
             Self::Dungeon => "Your memorial dungeon: its time, Destroy.",
             Self::Bank => "The bank (with the Kafra Storage Bell).",
             Self::Mall => "Gear rolls and the daily shop.",
+            Self::Album => "Register cards for lasting bonuses.",
         }
     }
 
@@ -798,6 +804,11 @@ impl Menu {
         // The Item Mall: the server script opens its menu
         if command == Command::Mall {
             events.push(GameEvent::RequestSendChat { message: "@mall".to_string() });
+            self.close();
+            return;
+        }
+        if command == Command::Album {
+            events.push(GameEvent::RequestSendChat { message: "@album".to_string() });
             self.close();
             return;
         }

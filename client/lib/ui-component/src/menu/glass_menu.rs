@@ -19,7 +19,7 @@ use nostalre_ui::rect::Rect;
 /// ux: the home's icon tiles, in their order (grouped: the adventure, the people, the belongings and the rules);
 /// the screens are the tabs, Resume / Character select / Quit game the quick row
 /// fy2 (rv4 W7): no Quests or Journal tile: both are header tabs (the tabs carry the same ids, 6314 / 6315)
-const HOME: [Command; 14] = [
+const HOME: [Command; 15] = [
     Command::WorldMap,
     Command::Companions,
     Command::ServerRules,
@@ -33,6 +33,7 @@ const HOME: [Command; 14] = [
     Command::Porter,
     Command::Bank,
     Command::Mall,
+    Command::Album,
     Command::Dungeon,
 ];
 
