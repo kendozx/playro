@@ -120,6 +120,16 @@ impl App {
 
     /// A `PRS|` line (handler.rs took it out of the chat)
     pub(crate) fn server_caps_line(&mut self, line: String) {
+        // Card Album: c = clear, o = open the window, else deposited card ids
+        if let Some(rest) = line.strip_prefix("PRS|a|") {
+            let w = &mut self.windows.journal_window;
+            match rest {
+                "c" => w.deposited.clear(),
+                "o" => w.show_album(),
+                ids => w.deposited.extend(ids.split(',').filter_map(|i| i.parse::<u32>().ok())),
+            }
+            return;
+        }
         // pk: the porter's and the storage bell's lines (they leave the chat like every PRS| line)
         if line.starts_with("PRS|p|") || line.starts_with("PRS|k|") {
             self.porter_line(&line);

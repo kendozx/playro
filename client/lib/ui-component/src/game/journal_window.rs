@@ -250,6 +250,8 @@ pub struct JournalWindow {
     show_unfound: [bool; 3],
     /// jx: the Spoilers switch (the client keeps it in config.json): unfound shown whole
     pub spoilers: bool,
+    /// Card Album: the cards deposited (card_album.txt sends them)
+    pub deposited: std::collections::BTreeSet<u32>,
     /// d60n (playtest: "being able to sort by A to Z would help"): the Bestiary's order, [`MobSort`]
     mob_sort: MobSort,
     /// jx: Bestiary, Cards, Items: the search, the pick, where the list is scrolled to
@@ -336,6 +338,7 @@ impl JournalWindow {
             detail_offset: 0,
             detail_key: None,
             cards: None,
+            deposited: Default::default(),
             item_ids: None,
             sprite: None,
             reports: Default::default(),
@@ -375,6 +378,12 @@ impl JournalWindow {
     pub fn open_on(&mut self, tab: Tab) {
         self.open = true;
         self.tab = tab;
+    }
+
+    /// The Card Album: the Cards page with every card as a picture
+    pub fn show_album(&mut self) {
+        self.show_unfound[1] = true;
+        self.open_on(Tab::Cards);
     }
 
     /// jx: "Where does it drop?": the Items page on `item`, its search cleared so it shows
@@ -1164,40 +1173,34 @@ impl JournalWindow {
         if self.pick[1].is_none_or(|p| !list.iter().any(|c| c.id == p)) {
             self.pick[1] = list.first().map(|c| c.id);
         }
+        // Card Album: a grid of card pictures, grey until deposited
         let mut offset = self.offset[2];
-        let rh = touch.max(48.0);
-        let keep = pick_at(list.iter().map(|c| c.id), self.pick[1]);
+        let gutter = glass::list_gutter(ui);
+        let cols = (((area.w - gutter) / touch.max(60.0)) as usize).clamp(3, 8);
+        let cw = ((area.w - gutter - 8.0) / cols as f32).floor();
+        let ch = (cw * 1.35).floor();
+        let total = list.len().div_ceil(cols);
+        let fit = ((area.h / ch) as usize).clamp(1, MAX_ROWS / cols);
+        let keep = pick_at(list.iter().map(|c| c.id), self.pick[1]).map(|i| i / cols);
         jump_to(self.focus_pick, keep, &mut offset);
-        let rows = glass_sheet::rows(ui, LIST_SCROLL, ROW_BASE, MAX_ROWS, area, rh, &mut offset, list.len(), keep);
+        offset = glass::scroll_by(ui, LIST_SCROLL, area, gutter, (offset, fit, total), 1);
         self.offset[2] = offset;
-        self.focus_row(keep, offset);
-        for (i, r, tapped, _, _) in rows {
-            let c = list[i];
-            let lit = found(c.id);
-            let shown = lit || self.spoilers;
-            glass::row(ui, r, self.pick[1] == Some(c.id));
-            let t = Rect::new(r.x + 6.0, r.y + 6.0, r.h - 12.0, r.h - 12.0);
-            glass::tile(ui, t, false);
-            if shown {
-                let icon = data.item_icon_path(c.id);
-                if let Some(p) = &icon {
-                    self.want(p);
-                }
-                let s = (t.w * 0.75).floor();
-                glass_sheet::icon(ui, glass::centred_in(t, s, s), icon, !lit);
-            }
-            let n = owned.get(&c.id).copied().unwrap_or(0);
-            let count = if n > 0 { format!("×{n}") } else { String::new() };
-            let tx = t.x + t.w + 10.0;
-            let name = if shown { card_name(data, c) } else { "???".to_string() };
-            let name = glass::fit_bold(ui, &name, r.x + r.w - 12.0 - glass::measure(ui, &count, 0.9) - 8.0 - tx, 1.0);
-            let b = glass::baseline_in(ui, r, 1.0);
-            glass::text_bold(ui, tx, b, &name, if lit { glass::INK } else { glass::INK_FAINT }, 1.0);
-            if !count.is_empty() {
-                glass::text_right(ui, r.x + r.w - 12.0, b, &count, glass::GOOD, 0.9);
-            }
-            if tapped {
+        for (slot, c) in list.iter().skip(offset * cols).take(fit * cols).enumerate() {
+            let cell = Rect::new(area.x + (slot % cols) as f32 * cw, area.y + (slot / cols) as f32 * ch, cw, ch);
+            if ui.interact(WidgetId(ROW_BASE + slot as u32), cell).clicked() {
                 self.pick[1] = Some(c.id);
+            }
+            let frame = if self.pick[1] == Some(c.id) { glass::GOLD_LIGHT } else { glass::rgba(246, 242, 232, 1.0) };
+            glass::push(ui, glass::rounded(glass::inset(cell, 2.0), 6.0, frame));
+            let pic = glass::inset(cell, 5.0);
+            let lit = self.deposited.contains(&c.id);
+            let ill = data.card_illustration.as_ref().and_then(|t| t.illustration_path(c.id));
+            if let Some(p) = &ill {
+                self.want(p);
+            }
+            match ill.filter(|p| crate::art::loaded(p) == Some(true)) {
+                Some(p) => glass::image(ui, pic, TextureRef::Named(p.into()), if lit { glass::WHITE } else { [0.35, 0.38, 0.45, 0.8] }),
+                None => glass_sheet::icon(ui, glass::centred_in(pic, 32.0, 32.0), data.item_icon_path(c.id), !lit),
             }
         }
         if list.is_empty() {
@@ -1210,9 +1213,9 @@ impl JournalWindow {
         if let Some(c) = self.pick[1].and_then(|id| index.cards.iter().find(|c| c.id == id)) {
             let ip = 14.0;
             let lit = found(c.id);
-            let shown = lit || self.spoilers;
+            let shown = true;
             // the illustration (75×105 shown), else the icon large; jx: nothing of one not found (no spoilers)
-            let pic = Rect::new(pane.x + ip, pane.y + ip, 90.0, 126.0);
+            let pic = Rect::new(pane.x + ip, pane.y + ip, 120.0, 168.0);
             glass::push(ui, glass::rounded(glass::inset(pic, -2.0), 8.0, glass::GOLD_LIGHT));
             let ill = data.card_illustration.as_ref().and_then(|t| t.illustration_path(c.id)).filter(|_| shown);
             if let Some(p) = &ill {
@@ -1245,8 +1248,23 @@ impl JournalWindow {
             let storage = self.journal.storage_cards.get(&c.id).copied().unwrap_or(0);
             let where_ = format!("Bag {bag} · Cart {cart} · Storage {storage}");
             glass::text(ui, tx, glass::baseline(ui, y, 0.9), &glass::fit(ui, &where_, tw, 0.9), glass::INK_SOFT, 0.9);
+            y += glass::line(ui, 0.9) + 8.0;
+            let done = self.deposited.contains(&c.id);
+            let label = if done { "Deposited" } else { "Deposit Card" };
+            let br = Rect::new(tx, y, tw.min(180.0), 40.0);
+            if glass::button_enabled(ui, WidgetId(9699), br, label, glass::Kind::Primary, !done && bag > 0) {
+                self.events.push(GameEvent::RequestSendChat { message: format!("@album {}", c.id) });
+            }
             // who drops it (jx: the drop lookup), the description, the sets
-            let mut lines = vec![Line::Head("Dropped by".into())];
+            let mut lines = vec![
+                Line::Head("Deposit reward (by card type)".into()),
+                Line::Soft("Weapon: ATK +1, MATK +1".into()),
+                Line::Soft("Shield: DEF +1 · Armor: MaxHP +20".into()),
+                Line::Soft("Garment: Flee +1 · Shoes: MaxSP +5".into()),
+                Line::Soft("Accessory: Hit +1 · Headgear: MDEF +1".into()),
+                Line::Gap,
+                Line::Head("Dropped by".into()),
+            ];
             lines.extend(self.dropper_lines(ctx, &c.aegis, c.id));
             if shown {
                 lines.push(Line::Gap);

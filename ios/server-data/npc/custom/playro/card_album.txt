@@ -26,6 +26,20 @@ OnPCLoginEvent:
 	end;
 
 OnAlbum:
+	// "@album" opens the window, "@album <id>" deposits, "@album menu" is the dialog
+	if (!.@atcmd_numparameters) {
+		callsub S_Send;
+		end;
+	}
+	if (.@atcmd_parameters$[0] != "menu") {
+		.@id = atoi(.@atcmd_parameters$[0]);
+		if (getiteminfo(.@id, ITEMINFO_TYPE) == IT_CARD && inarray(#prs_album, .@id) < 0 && countitem(.@id) > 0) {
+			callsub S_Add, .@id;
+			callsub S_Apply;
+		}
+		callsub S_Send;
+		end;
+	}
 	while (true) {
 		mes "[Card Album]";
 		mes "Cards registered " + getarraysize(#prs_album);
@@ -101,7 +115,24 @@ S_Add:
 		return;
 	delitem .@id, 1;
 	#prs_album[getarraysize(#prs_album)] = .@id;
-	mes "Registered " + getitemname(.@id);
+	dispbottom "Registered " + getitemname(.@id);
+	return;
+
+// The deposited cards, for the app's album window
+S_Send:
+	dispbottom "PRS|a|c";
+	freeloop(1);
+	for (.@i = 0; .@i < getarraysize(#prs_album); .@i++) {
+		.@s$ = .@s$ + #prs_album[.@i] + ",";
+		if (.@i % 30 == 29) {
+			dispbottom "PRS|a|" + .@s$;
+			.@s$ = "";
+		}
+	}
+	freeloop(0);
+	if (.@s$ != "")
+		dispbottom "PRS|a|" + .@s$;
+	dispbottom "PRS|a|o";
 	return;
 
 // How many cards of a set are in the album
